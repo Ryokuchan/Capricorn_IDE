@@ -1,59 +1,28 @@
-#ifndef MAINWINDOW_H
-#define MAINWINDOW_H
+#pragma once
 
 #include <QMainWindow>
-#include <QPlainTextEdit>
-#include <QProcess>
 #include <QCompleter>
-#include <QSyntaxHighlighter>
-#include <QTextCharFormat>
-#include <QRegularExpression>
-#include <QVector>
-#include <QFileSystemModel>
-#include <QTreeWidget>
-#include <QLineEdit>
-#include <QComboBox>
-#include <QTabWidget>
+#include <QProcess>
 #include <QMap>
 #include <QSet>
-#include <QToolButton>
-#include <QLabel>
-#include <QTextEdit>
-#include <QTextBlockUserData>
+
+#include "codeeditor.h"
+#include "cpphighlighter.h"
 
 class QAction;
+class QComboBox;
+class QLabel;
+class QLineEdit;
+class QPlainTextEdit;
+class QTabWidget;
+class QToolButton;
+class QTreeWidget;
+class QTreeWidgetItem;
+class QWidget;
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
 QT_END_NAMESPACE
-
-class CodeEditor : public QPlainTextEdit
-{
-    Q_OBJECT
-public:
-    explicit CodeEditor(QWidget *parent = nullptr);
-    void setCompleter(QCompleter *completer);
-    QCompleter *completer() const { return m_completer; }
-    void setGitChangedLines(const QSet<int> &lines) { m_gitChangedLines = lines; viewport()->update(); }
-protected:
-    void keyPressEvent(QKeyEvent *event) override;
-    void paintEvent(QPaintEvent *event) override;
-private:
-    QCompleter *m_completer = nullptr;
-    QSet<int> m_gitChangedLines;
-};
-
-class CppHighlighter : public QSyntaxHighlighter
-{
-public:
-    explicit CppHighlighter(QTextDocument *parent);
-protected:
-    void highlightBlock(const QString &text) override;
-private:
-    struct Rule { QRegularExpression pattern; QTextCharFormat format; };
-    QVector<Rule> rules;
-    QTextCharFormat commentFormat;
-};
 
 class MainWindow : public QMainWindow
 {
@@ -61,7 +30,7 @@ class MainWindow : public QMainWindow
 public:
     MainWindow(QWidget *parent = nullptr);
     ~MainWindow();
-private slots:
+
     void createProjectFile();
     void openFile();
     void saveFile();
@@ -139,4 +108,3 @@ private:
     QMap<QString, QSet<int>> gitChangedLines;
     QString githubUser;
 };
-#endif // MAINWINDOW_H

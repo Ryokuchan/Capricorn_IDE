@@ -13,6 +13,10 @@ add_executable(Capricorn
     main.cpp
     mainwindow.cpp
     mainwindow.h
+    codeeditor.cpp
+    codeeditor.h
+    cpphighlighter.cpp
+    cpphighlighter.h
     mainwindow.ui
 )
 target_link_libraries(Capricorn PRIVATE Qt${QT_VERSION_MAJOR}::Widgets)

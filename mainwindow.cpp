@@ -1,7 +1,13 @@
 #include "mainwindow.h"
+#include "codeeditor.h"
+#include "cpphighlighter.h"
 #include "ui_mainwindow.h"
 
 #include <QAction>
+#include <QComboBox>
+#include <QToolButton>
+#include <QTreeWidget>
+#include <QTreeWidgetItem>
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QClipboard>
@@ -44,71 +50,6 @@
 #include <QWidgetAction>
 #include <QStyle>
 #include <functional>
-
-CodeEditor::CodeEditor(QWidget *parent) : QPlainTextEdit(parent) {}
-void CodeEditor::setCompleter(QCompleter *completer) {
-    if (m_completer) disconnect(m_completer, nullptr, this, nullptr);
-    m_completer = completer;
-    if (m_completer) {
-        m_completer->setWidget(this);
-        m_completer->setCompletionMode(QCompleter::PopupCompletion);
-        m_completer->setCaseSensitivity(Qt::CaseInsensitive);
-        connect(m_completer, QOverload<const QString &>::of(&QCompleter::activated), this, [this](const QString &completion) {
-            QTextCursor cursor = textCursor();
-            const int extra = completion.size() - m_completer->completionPrefix().size();
-            cursor.movePosition(QTextCursor::Left, QTextCursor::KeepAnchor, m_completer->completionPrefix().size());
-            cursor.insertText(completion.right(extra));
-            setTextCursor(cursor);
-        });
-    }
-}
-void CodeEditor::keyPressEvent(QKeyEvent *event) {
-    if (m_completer && m_completer->popup()->isVisible() &&
-        (event->key() == Qt::Key_Enter || event->key() == Qt::Key_Return || event->key() == Qt::Key_Escape || event->key() == Qt::Key_Tab)) {
-        event->ignore(); return;
-    }
-    QPlainTextEdit::keyPressEvent(event);
-    if (!m_completer || event->modifiers().testFlag(Qt::ControlModifier) || event->text().isEmpty()) return;
-    const QString prefix = textCursor().block().text().mid(0, textCursor().positionInBlock()).split(QRegularExpression("\\W")).last();
-    if (prefix.size() < 2) { m_completer->popup()->hide(); return; }
-    m_completer->setCompletionPrefix(prefix);
-    QRect rect = cursorRect();
-    rect.setWidth(m_completer->popup()->sizeHintForColumn(0) + m_completer->popup()->verticalScrollBar()->sizeHint().width());
-    m_completer->complete(rect);
-}
-void CodeEditor::paintEvent(QPaintEvent *event) {
-    QPlainTextEdit::paintEvent(event);
-    QPainter painter(viewport());
-    QTextBlock block=firstVisibleBlock();
-    while(block.isValid()){
-        const int line=block.blockNumber()+1;
-        const QRectF rect=blockBoundingGeometry(block).translated(contentOffset());
-        if(rect.top()>viewport()->height()) break;
-        if(rect.bottom()>=0&&m_gitChangedLines.contains(line)) painter.fillRect(QRect(0,int(rect.top()),4,int(rect.height())),QColor("#56d68b"));
-        block=block.next();
-    }
-}
-
-CppHighlighter::CppHighlighter(QTextDocument *parent) : QSyntaxHighlighter(parent) {
-    auto addRule = [this](const QString &pattern, const QColor &color, bool bold = false) {
-        Rule rule; rule.pattern = QRegularExpression(pattern); rule.format.setForeground(color);
-        if (bold) rule.format.setFontWeight(QFont::Bold);
-        rules.append(rule);
-    };
-    addRule("\\b(auto|bool|break|case|char|class|const|continue|double|else|enum|false|for|if|int|long|namespace|new|nullptr|private|protected|public|return|short|signed|sizeof|static|std|string|struct|switch|this|true|try|void|while|using|include)\\b", QColor("#c792ea"), true);
-    addRule("\\b(0[xX][0-9a-fA-F]+|[0-9]+)\\b", QColor("#f78c6c"));
-    addRule("\"[^\"\\\\]*(\\\\.[^\"\\\\]*)*\"", QColor("#c3e88d"));
-    addRule("\\b[A-Z_][A-Z0-9_]*\\b", QColor("#ffcb6b"));
-    commentFormat.setForeground(QColor("#697098"));
-}
-void CppHighlighter::highlightBlock(const QString &text) {
-    for (const Rule &rule : rules) {
-        auto matches = rule.pattern.globalMatch(text);
-        while (matches.hasNext()) { auto match = matches.next(); setFormat(match.capturedStart(), match.capturedLength(), rule.format); }
-    }
-    const int commentStart = text.indexOf("//");
-    if (commentStart >= 0) setFormat(commentStart, text.size() - commentStart, commentFormat);
-}
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent), ui(new Ui::MainWindow), editor(new CodeEditor(this)),
@@ -745,14 +686,12 @@ bool MainWindow::saveEditorToPath(CodeEditor *codeEditor, const QString &path) {
     }
     file.write(codeEditor->toPlainText().toUtf8());
     file.close();
-    const QString previousFile = currentFile;
     currentFile = path;
     modifiedFiles.remove(path);
     const int index = tabs->indexOf(codeEditor);
     if (index >= 0) updateTab(index);
     setWindowTitle(QFileInfo(path).fileName() + " — Capricorn");
     if (!projectFolder.isEmpty()) refreshProjectTree();
-    Q_UNUSED(previousFile);
     return true;
 }
 bool MainWindow::saveToPath(const QString &path) {
